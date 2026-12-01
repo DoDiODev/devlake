@@ -13,15 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-#Apache DevLake is an effort undergoing incubation at The Apache Software
-#Foundation (ASF), sponsored by the Apache Incubator PMC.
-#
-#Incubation is required of all newly accepted projects until a further review
-#indicates that the infrastructure, communications, and decision making process
-#have stabilized in a manner consistent with other successful ASF projects.
-#
-#While incubation status is not necessarily a reflection of the completeness or stability of the code,
-#it does indicate that the project has yet to be fully endorsed by the ASF.
 
 FROM --platform=$BUILDPLATFORM node:26-trixie-slim AS builder
 
@@ -34,7 +25,10 @@ RUN YARN="node $(sed -n 's/^yarnPath: *//p' .yarnrc.yml)" && \
     $YARN install && \
     $YARN build
 
-FROM nginxinc/nginx-unprivileged:1.31.7
+# nginxinc/nginx-unprivileged stopped publishing on 2026-10-19, and its last
+# build (1.31.7) predates the CVE-2026-123007 fixes. Use the maintained
+# official image, which ships 1.31.9.
+FROM nginx/nginx-unprivileged:1.31.9
 USER 0
 #ADD https://github.com/ufoscout/docker-compose-wait/releases/download/2.9.0/wait /wait
 #RUN chmod +x /wait
