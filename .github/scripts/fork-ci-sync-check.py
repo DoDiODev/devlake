@@ -74,6 +74,7 @@ MIRRORS: dict[str, tuple[str, str]] = {
     "commit-msg": ("commit-msg.yml", "commit-msg"),
     "yaml-lint": ("yaml-lint.yml", "yaml-lint"),
     "asf-allowlist-check": ("asf-allowlist-check.yml", "asf-allowlist-check"),
+    "binary-artifact-check": ("binary-artifact-check.yml", "check-tracked-binaries"),
 }
 
 # Upstream workflows that are reachable from a pull_request event but must not
