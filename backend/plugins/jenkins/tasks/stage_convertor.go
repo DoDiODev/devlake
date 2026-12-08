@@ -60,6 +60,18 @@ var ConvertStagesMeta = plugin.SubTaskMeta{
 	DomainTypes:      []string{plugin.DOMAIN_TYPE_CICD},
 }
 
+// stageFinishedDate returns when a stage finished, or nil if it is still running.
+// For a running stage the Pipeline Stage View API (wfapi) reports the time elapsed
+// so far as durationMillis, so start + duration is not a finish time.
+func stageFinishedDate(status string, startTimeMillis int64, durationMillis int64) *time.Time {
+	if status == "IN_PROGRESS" || status == "PAUSED_PENDING_INPUT" {
+		return nil
+	}
+	finishedDateMillis := startTimeMillis + durationMillis
+	finishedDate := time.Unix(finishedDateMillis/1e3, (finishedDateMillis%1e3)*int64(time.Millisecond))
+	return &finishedDate
+}
+
 func ConvertStages(taskCtx plugin.SubTaskContext) (err errors.Error) {
 	db := taskCtx.GetDal()
 	data := taskCtx.GetData().(*JenkinsTaskData)
@@ -122,17 +134,11 @@ func ConvertStages(taskCtx plugin.SubTaskContext) (err errors.Error) {
 				Default: devops.RESULT_DEFAULT,
 			}, body.Result)
 
-			jenkinsTaskStatus := devops.GetStatus(&devops.StatusRule{
-				Done:       []string{SUCCESS},
-				InProgress: []string{},
-				Default:    devops.STATUS_OTHER,
-			}, body.Status)
+			jenkinsTaskStatus := convertStageStatus(body.Status)
 
 			var jenkinsTaskFinishedDate *time.Time
 			results := make([]interface{}, 0)
-			finishedDateMillis := body.StartTimeMillis + durationMillis
-			finishedDate := time.Unix(finishedDateMillis/1e3, (finishedDateMillis%1e3)*int64(time.Millisecond))
-			jenkinsTaskFinishedDate = &finishedDate
+			jenkinsTaskFinishedDate = stageFinishedDate(body.Status, body.StartTimeMillis, durationMillis)
 			startedDate := time.Unix(body.StartTimeMillis/1e3, 0)
 
 			jenkinsTask := &devops.CICDTask{
@@ -169,4 +175,15 @@ func ConvertStages(taskCtx plugin.SubTaskContext) (err errors.Error) {
 	}
 
 	return convertor.Execute()
+}
+
+// convertStageStatus maps the status of a stage reported by the Pipeline
+// Stage View API (wfapi) to a domain status. Every terminal stage status,
+// not only SUCCESS, means the stage has finished.
+func convertStageStatus(status string) string {
+	return devops.GetStatus(&devops.StatusRule{
+		Done:       []string{SUCCESS, FAILED, ABORTED, UNSTABLE, NOT_EXECUTED},
+		InProgress: []string{IN_PROGRESS, PAUSED_PENDING_INPUT},
+		Default:    devops.STATUS_OTHER,
+	}, status)
 }
