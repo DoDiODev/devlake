@@ -87,6 +87,10 @@ on:
   push:
     branches-ignore:
       - main
+      # Verified via workflow_dispatch only: its tip is a merge commit pushed as
+      # a new ref (empty `commits`), for which super-linter v7 fails to derive
+      # GITHUB_BEFORE_SHA (`HEAD^2~-1`).
+      - ci/main-verify
   pull_request:
     branches-ignore:
       - main
